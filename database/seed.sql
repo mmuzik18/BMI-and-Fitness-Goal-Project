@@ -1,0 +1,38 @@
+-- Preset exercises available to every user (owner = NULL).
+-- The fixed IDs make this safe to run more than once: INSERT IGNORE skips
+-- any row that already exists.
+
+INSERT IGNORE INTO exercises (id, name, category, exerciseType, owner) VALUES
+  ('preset-bench-press',        'Bench Press',            'chest',     'strength', NULL),
+  ('preset-incline-db-press',   'Incline Dumbbell Press', 'chest',     'strength', NULL),
+  ('preset-push-up',            'Push-Up',                'chest',     'strength', NULL),
+  ('preset-chest-fly',          'Chest Fly',              'chest',     'strength', NULL),
+  ('preset-deadlift',           'Deadlift',               'back',      'strength', NULL),
+  ('preset-pull-up',            'Pull-Up',                'back',      'strength', NULL),
+  ('preset-barbell-row',        'Barbell Row',            'back',      'strength', NULL),
+  ('preset-lat-pulldown',       'Lat Pulldown',           'back',      'strength', NULL),
+  ('preset-squat',              'Squat',                  'legs',      'strength', NULL),
+  ('preset-leg-press',          'Leg Press',              'legs',      'strength', NULL),
+  ('preset-lunge',              'Lunge',                  'legs',      'strength', NULL),
+  ('preset-romanian-deadlift',  'Romanian Deadlift',      'legs',      'strength', NULL),
+  ('preset-calf-raise',         'Calf Raise',             'legs',      'strength', NULL),
+  ('preset-overhead-press',     'Overhead Press',         'shoulders', 'strength', NULL),
+  ('preset-lateral-raise',      'Lateral Raise',          'shoulders', 'strength', NULL),
+  ('preset-face-pull',          'Face Pull',              'shoulders', 'strength', NULL),
+  ('preset-bicep-curl',         'Bicep Curl',             'arms',      'strength', NULL),
+  ('preset-hammer-curl',        'Hammer Curl',            'arms',      'strength', NULL),
+  ('preset-tricep-pushdown',    'Tricep Pushdown',        'arms',      'strength', NULL),
+  ('preset-dip',                'Dip',                    'arms',      'strength', NULL),
+  ('preset-plank',              'Plank',                  'core',      'strength', NULL),
+  ('preset-crunch',             'Crunch',                 'core',      'strength', NULL),
+  ('preset-hanging-leg-raise',  'Hanging Leg Raise',      'core',      'strength', NULL),
+  ('preset-clean',              'Power Clean',            'full_body', 'strength', NULL),
+  ('preset-burpee',             'Burpee',                 'full_body', 'strength', NULL),
+  ('preset-running',            'Running',                'cardio',    'cardio',   NULL),
+  ('preset-walking',            'Walking',                'cardio',    'cardio',   NULL),
+  ('preset-cycling',            'Cycling',                'cardio',    'cardio',   NULL),
+  ('preset-rowing',             'Rowing',                 'cardio',    'cardio',   NULL),
+  ('preset-elliptical',         'Elliptical',             'cardio',    'cardio',   NULL),
+  ('preset-swimming',           'Swimming',               'cardio',    'cardio',   NULL),
+  ('preset-stair-climber',      'Stair Climber',          'cardio',    'cardio',   NULL),
+  ('preset-jump-rope',          'Jump Rope',              'cardio',    'cardio',   NULL);

@@ -24,17 +24,28 @@ The app is built for a single type of user. Each person signs in to their own ac
 
 ## Built With
 
-The frontend is built with **Next.js** and React. The backend is handled by **AWS Amplify**, which takes care of user authentication through Amazon Cognito, the API layer between the app and the database, and hosting for the deployed site. Data such as users, weight logs, workouts, and goals is stored in a relational SQL database.
+The frontend is built with **Next.js** and React. The backend runs on **AWS Amplify**, which handles user login through Amazon Cognito, the API the app talks to, and hosting for the deployed site.
+
+Data is stored in **Aurora Serverless MySQL**, a relational database with tables for profiles, weight entries, goals, exercises, and workouts. The API reaches the database through the RDS Data API, so the database stays private and never needs to be exposed to the internet. The database also pauses itself after a few minutes without any requests, which keeps the cost close to nothing when nobody is using the app. The first request after a pause takes around 15 seconds while it wakes up.
 
 For the visual side, we use Chart.js for the progress chart and a calendar heatmap component for the streak tracker.
 
 ## Project Structure
 
 ```
-amplify/        Backend configuration (auth, data, and backend setup)
-app/            Next.js pages, layout, and styles
-public/         Static assets
-amplify.yml     Build settings used by Amplify Hosting
+amplify/
+  auth/                   Login settings (Cognito)
+  data/                   API definition: every query and mutation the app can call
+  functions/fitness-api/  Backend code that runs the SQL for each API call
+  database.ts             Which Aurora database the backend connects to
+  backend.ts              Ties the pieces together and grants database access
+app/                      Next.js pages, layout, and styles
+database/
+  schema.sql              Table definitions
+  seed.sql                Preset exercise list
+  run-sql.ts              Script for running the SQL files against the database
+public/                   Static assets
+amplify.yml               Build settings used by Amplify Hosting
 ```
 
 ## Getting Started
@@ -42,7 +53,7 @@ amplify.yml     Build settings used by Amplify Hosting
 ### Prerequisites
 
 - Node.js 18 or later
-- An AWS account with credentials configured on your machine
+- AWS credentials for the project's AWS account configured on your machine (the database lives in that account, so a personal AWS account will not be able to reach it)
 
 ### Running Locally
 
@@ -67,6 +78,14 @@ amplify.yml     Build settings used by Amplify Hosting
    ```
 
 4. Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### Database Setup
+
+The Aurora database and its tables already exist, so this is only needed when the schema changes or the database is rebuilt. Both files are safe to run more than once:
+
+```bash
+npx tsx database/run-sql.ts database/schema.sql database/seed.sql
+```
 
 ### Deployment
 
