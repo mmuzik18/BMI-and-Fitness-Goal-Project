@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import { Poppins } from "next/font/google";
 import "./app.css";
 import AppShell from "@/components/AppShell";
-
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "BMI & Fitness Goal Tracker",
@@ -17,7 +14,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={poppins.className}>
+      <body>
         <AppShell>{children}</AppShell>
       </body>
     </html>
