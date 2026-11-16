@@ -68,7 +68,7 @@ npx tsx database/run-sql.ts database/schema.sql database/seed.sql
 
 The app is deployed through Amplify Hosting. Pushing to the connected branch triggers a new build using the settings in `amplify.yml`.
 
-* This is not live yet, but will be once everything is finished *
+* This is not live yet, but will be once everything is finished 
 
 ## Milestones
 
