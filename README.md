@@ -55,29 +55,6 @@ amplify.yml               Build settings used by Amplify Hosting
 - Node.js 18 or later
 - AWS credentials for the project's AWS account configured on your machine (the database lives in that account, so a personal AWS account will not be able to reach it)
 
-### Running Locally
-
-1. Clone the repository and install dependencies:
-
-   ```bash
-   git clone <repository-url>
-   cd BMI-and-Fitness-Goal-Project
-   npm install
-   ```
-
-2. Start a personal Amplify sandbox. This creates a temporary backend in your AWS account and generates the `amplify_outputs.json` file the app needs to connect to it:
-
-   ```bash
-   npx ampx sandbox
-   ```
-
-3. In a separate terminal, start the development server:
-
-   ```bash
-   npm run dev
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Database Setup
 
