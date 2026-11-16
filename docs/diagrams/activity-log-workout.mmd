@@ -1,0 +1,20 @@
+flowchart TD
+    start((Start)) --> login{Logged in?}
+    login -- No --> signin[Sign in with Cognito] --> page
+    login -- Yes --> page[Open Workouts page]
+    page --> load[Load exercise list and past workouts]
+    load --> date[Pick workout date and notes]
+    date --> pick[Choose an exercise]
+    pick --> type{Strength or cardio?}
+    type -- Strength --> s[Enter sets, reps, weight]
+    type -- Cardio --> c[Enter minutes, distance]
+    s --> more{Add another exercise?}
+    c --> more
+    more -- Yes --> pick
+    more -- No --> save[Click Save workout]
+    save --> valid{At least one exercise?}
+    valid -- No --> err[Show error message] --> pick
+    valid -- Yes --> api[Send createWorkout to API]
+    api --> db[(Insert into workouts and workout_exercises)]
+    db --> refresh[Show success and reload list]
+    refresh --> stop((End))

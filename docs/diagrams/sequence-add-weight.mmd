@@ -1,0 +1,25 @@
+sequenceDiagram
+    actor U as User
+    participant B as Browser (Next.js page)
+    participant C as Cognito
+    participant A as AppSync API
+    participant L as fitness-api (Lambda)
+    participant D as Aurora MySQL
+    U->>B: Enter weight and click "Add entry"
+    B->>B: Convert lbs to kg
+    B->>A: createWeightEntry(date, weightKg, notes) + JWT
+    A->>C: Check token
+    C-->>A: Valid, user id (sub)
+    A->>L: Invoke with arguments and owner
+    L->>D: INSERT INTO weight_entries
+    D-->>L: OK
+    L->>D: SELECT the new row
+    D-->>L: Row
+    L-->>A: WeightEntry
+    A-->>B: WeightEntry
+    B->>A: listWeightEntries()
+    A->>L: Invoke
+    L->>D: SELECT entries WHERE owner = sub
+    D-->>L: Rows
+    L-->>B: Entries
+    B-->>U: Updated table and chart

@@ -1,0 +1,27 @@
+flowchart LR
+    user["fa:fa-user<br/>User"]
+    cognito["Amazon Cognito<br/>(external system)"]
+    subgraph system["BMI & Fitness Goal Tracker"]
+        uc1(["Sign up / Log in"])
+        uc2(["Edit profile<br/>(height, units)"])
+        uc3(["View BMI"])
+        uc4(["Log weight entry"])
+        uc5(["Edit / delete weight entry"])
+        uc6(["Set weight goal"])
+        uc7(["View progress chart"])
+        uc8(["Log workout"])
+        uc9(["Add custom exercise"])
+        uc10(["View streak"])
+    end
+    user --- uc1
+    user --- uc2
+    user --- uc3
+    user --- uc4
+    user --- uc5
+    user --- uc6
+    user --- uc7
+    user --- uc8
+    user --- uc9
+    user --- uc10
+    uc1 --- cognito
+    uc8 -. "&lt;&lt;extend&gt;&gt;" .-> uc9

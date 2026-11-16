@@ -1,0 +1,56 @@
+erDiagram
+    profiles {
+        varchar owner PK "Cognito user id"
+        varchar displayName
+        decimal heightCm
+        enum unitPreference "imperial or metric"
+        timestamp createdAt
+        timestamp updatedAt
+    }
+    weight_entries {
+        char id PK
+        varchar owner FK
+        date entryDate
+        decimal weightKg
+        text notes
+        timestamp createdAt
+    }
+    goals {
+        char id PK
+        varchar owner FK
+        decimal startWeightKg
+        decimal targetWeightKg
+        date startDate
+        date targetDate
+        boolean isActive
+    }
+    exercises {
+        varchar id PK
+        varchar name
+        enum category
+        enum exerciseType "strength or cardio"
+        varchar owner "NULL = preset"
+    }
+    workouts {
+        char id PK
+        varchar owner FK
+        date workoutDate
+        text notes
+    }
+    workout_exercises {
+        char id PK
+        char workoutId FK
+        varchar exerciseId FK
+        int sortOrder
+        int sets
+        int reps
+        decimal weightKg
+        decimal durationMinutes
+        decimal distanceKm
+    }
+    profiles ||--o{ weight_entries : logs
+    profiles ||--o{ goals : sets
+    profiles ||--o{ workouts : logs
+    profiles ||--o{ exercises : "adds custom"
+    workouts ||--|{ workout_exercises : contains
+    exercises ||--o{ workout_exercises : "used in"

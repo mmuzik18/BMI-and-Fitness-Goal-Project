@@ -1,65 +1,416 @@
+/* =========================================
+   FitTrack - main stylesheet
+   ========================================= */
+
+:root {
+  --green: #2e8b57;
+  --green-dark: #23704a;
+  --green-light: #e6f3ec;
+  --text: #222;
+  --gray: #666;
+  --border: #ddd;
+  --bg: #f4f6f5;
+  --red: #c0392b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-    margin: 0;
-    background: linear-gradient(180deg, rgb(117, 81, 194), rgb(255, 255, 255));
-    display: flex;
-    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-    height: 100vh;
-    width: 100vw;
-    justify-content: center;
-    align-items: center;
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  margin-top: 0;
+}
+
+h1 {
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+
+a {
+  color: var(--green);
+}
+
+/* ---------- Navbar ---------- */
+
+.navbar {
+  background-color: #fff;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-weight: 700;
+  font-size: 22px;
+  color: #2e8b57;
+  text-decoration: none;
+}
+
+.nav-links {
+  list-style: none;
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links a {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+  padding: 20px 0;
+  border-bottom: 3px solid transparent;
+}
+
+.nav-links a:hover {
+  color: #2e8b57;
+}
+
+.nav-links a.active {
+  color: #2e8b57;
+  border-bottom: 3px solid #2e8b57;
+}
+
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-email {
+  font-size: 13px;
+  color: var(--gray);
+}
+
+/* ---------- Layout ---------- */
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 30px 20px;
+  min-height: 75vh;
+}
+
+.page-header {
+  margin-bottom: 25px;
+}
+
+.page-header p {
+  color: var(--gray);
+  margin: 4px 0 0 0;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.footer {
+  text-align: center;
+  color: var(--gray);
+  font-size: 13px;
+  padding: 20px;
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+}
+
+/* ---------- Dashboard stats ---------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.stat-box {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--green);
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--gray);
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 600;
+  margin: 2px 0;
+}
+
+.stat-sub {
+  font-size: 13px;
+  color: var(--gray);
+  margin: 0;
+}
+
+/* ---------- Forms ---------- */
+
+.form-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-light);
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 16px;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background-color: var(--green);
+  color: #fff;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background-color: var(--green-dark);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.btn-outline {
+  background-color: #fff;
+  color: var(--green);
+}
+
+.btn-outline:hover {
+  background-color: var(--green-light);
+}
+
+.btn-danger {
+  background-color: #fff;
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.btn-danger:hover {
+  background-color: #fbeaea;
+}
+
+/* ---------- Tables ---------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-size: 13px;
+  color: var(--gray);
+  font-weight: 500;
+  border-bottom: 2px solid var(--border);
+  padding: 8px;
+}
+
+td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #eee;
+}
+
+tr:hover td {
+  background-color: #fafafa;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- Messages ---------- */
+
+.error {
+  color: var(--red);
+  background: #fbeaea;
+  padding: 10px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.success {
+  color: var(--green-dark);
+  background: var(--green-light);
+  padding: 10px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.empty {
+  color: var(--gray);
+  text-align: center;
+  padding: 25px;
+}
+
+.loading {
+  color: var(--gray);
+}
+
+/* ---------- Goal progress bar ---------- */
+
+.progress {
+  background-color: #e3e3e3;
+  height: 18px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progress-fill {
+  background-color: var(--green);
+  height: 100%;
+}
+
+/* ---------- Workouts ---------- */
+
+.exercise-row {
+  border: 1px dashed #ccc;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #fcfcfc;
+}
+
+.workout-item {
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+}
+
+.workout-item:last-child {
+  border-bottom: none;
+}
+
+.workout-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.workout-item ul {
+  margin: 6px 0 0 0;
+  padding-left: 20px;
+  color: #444;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 12px;
+  background: var(--green-light);
+  color: var(--green-dark);
+  padding: 1px 8px;
+  border-radius: 10px;
+  margin-left: 6px;
+}
+
+/* ---------- Streak page ---------- */
+
+.placeholder-box {
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  padding: 40px;
+  text-align: center;
+  color: var(--gray);
+}
+
+/* ---------- Mobile ---------- */
+/* TODO: navbar still looks bad on phones, need a hamburger menu */
+
+@media (max-width: 768px) {
+  .two-col {
+    grid-template-columns: 1fr;
   }
-  
-  main {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+
+  .stats {
+    grid-template-columns: 1fr 1fr;
   }
-  
-  button {
-    border-radius: 8px;
-    border: 1px solid transparent;
-    padding: 0.6em 1.2em;
-    font-size: 1em;
-    font-weight: 500;
-    font-family: inherit;
-    background-color: #1a1a1a;
-    cursor: pointer;
-    transition: border-color 0.25s;
-    color: white;
+
+  .nav-email {
+    display: none;
   }
-  button:hover {
-    border-color: #646cff;
-  }
-  button:focus,
-  button:focus-visible {
-    outline: 4px auto -webkit-focus-ring-color;
-  }
-  
-  ul {
-    padding-inline-start: 0;
-    margin-block-start: 0;
-    margin-block-end: 0;
-    list-style-type: none;
-    display: flex;
-    flex-direction: column;
-    margin: 8px 0;
-    border: 1px solid black;
-    gap: 1px;
-    background-color: black;
-    border-radius: 8px;
-    overflow: auto;
-  }
-  
-  li {
-    background-color: white;
-    padding: 8px;
-  }
-  
-  li:hover {
-    background: #dadbf9;
-  }
-  
-  a {
-    font-weight: 800;
-    text-decoration: none;
-  }
+}

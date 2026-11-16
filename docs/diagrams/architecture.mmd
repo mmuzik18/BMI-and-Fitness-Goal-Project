@@ -1,0 +1,13 @@
+flowchart LR
+    browser["Browser<br/>Next.js + React pages<br/>Chart.js"]
+    subgraph aws["AWS (Amplify Gen 2)"]
+        cognito["Cognito<br/>login"]
+        appsync["AppSync<br/>GraphQL API"]
+        lambda["fitness-api<br/>Lambda (TypeScript)"]
+        aurora[("Aurora Serverless<br/>MySQL")]
+    end
+    browser -- "sign in" --> cognito
+    browser -- "queries / mutations" --> appsync
+    appsync -- "checks token" --> cognito
+    appsync --> lambda
+    lambda -- "RDS Data API (SQL)" --> aurora
