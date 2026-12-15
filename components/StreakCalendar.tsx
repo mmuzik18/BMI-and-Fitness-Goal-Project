@@ -3,7 +3,7 @@
 // GitHub-style activity calendar: one tile per day, 7 rows (Sun to Sat) and
 // one column per week, ending today. Darker tiles = more things logged.
 import { useEffect, useRef } from "react";
-import { prettyDate, todayString } from "@/lib/units";
+import { prettyDate, todayString, dateKey } from "@/lib/units";
 
 type Day = { date: string; count: number };
 
@@ -19,10 +19,6 @@ function level(count: number) {
   if (count <= 0) return 0;
   if (count >= 4) return 4;
   return count;
-}
-
-function toKey(d: Date) {
-  return d.toLocaleDateString("en-CA");
 }
 
 export default function StreakCalendar({ days, weeks = 53, compact = false }: Props) {
@@ -45,7 +41,7 @@ export default function StreakCalendar({ days, weeks = 53, compact = false }: Pr
   const monthLabels: { col: number; label: string }[] = [];
   const cursor = new Date(start);
   for (let i = 0; i < weeks * 7; i++) {
-    const key = toKey(cursor);
+    const key = dateKey(cursor);
     const col = Math.floor(i / 7);
     // label a column when the month changes inside its first week
     if (cursor.getDate() <= 7 && cursor.getDay() === 0) {

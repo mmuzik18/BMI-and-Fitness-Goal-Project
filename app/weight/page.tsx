@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { client, WeightEntry } from "@/lib/client";
-import { showWeight, toKg, weightUnit, todayString, prettyDate } from "@/lib/units";
+import { showWeight, toKg, weightUnit, todayString, prettyDate, weightLimits } from "@/lib/units";
+import { errorMessage } from "@/lib/errors";
 import { dateSpan, plural } from "@/lib/progress";
 import Loading from "@/components/Loading";
 
@@ -30,13 +31,13 @@ export default function WeightLog() {
     try {
       const { data, errors } = await client.queries.listWeightEntries({});
       if (errors) {
-        setError(errors[0].message);
+        setError(errorMessage(errors, "Could not load your entries."));
       }
       // newest first for the table
-      setEntries((data ?? []).reverse());
+      setEntries([...(data ?? [])].reverse());
     } catch (err) {
       console.log(err);
-      setError("Could not load your entries. The database might be waking up, try refreshing in a few seconds.");
+      setError(errorMessage(err, "Could not load your entries."));
     }
     setLoading(false);
   }
@@ -59,22 +60,29 @@ export default function WeightLog() {
     setError("");
     setMessage("");
 
-    if (Number(weight) <= 0) {
-      setError("Enter a weight above zero.");
+    const problem = checkEntry(date, weight);
+    if (problem) {
+      setError(problem);
       return;
     }
 
     setSaving(true);
-    const { errors } = await client.mutations.createWeightEntry({
-      entryDate: date,
-      weightKg: toKg(Number(weight), unit),
-      notes: notes,
-    });
-    setSaving(false);
-
-    if (errors) {
-      setError(errors[0].message);
+    try {
+      const { errors } = await client.mutations.createWeightEntry({
+        entryDate: date,
+        weightKg: toKg(Number(weight), unit),
+        notes: notes.trim(),
+      });
+      if (errors) {
+        setError(errorMessage(errors, "Could not save that entry."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not save that entry."));
       return;
+    } finally {
+      setSaving(false);
     }
 
     setMessage("Logged " + Number(weight).toFixed(1) + " " + weightUnit(unit) + " for " + prettyDate(date) + ".");
@@ -83,7 +91,27 @@ export default function WeightLog() {
     loadEntries();
   }
 
+  // returns an error message, or "" when the date and weight look fine.
+  // skipId is the entry being edited, so it doesn't count as a clash with itself.
+  function checkEntry(day: string, value: string, skipId?: string) {
+    const limits = weightLimits(unit);
+    const n = Number(value);
+    if (!day) return "Pick a date.";
+    if (day > todayString()) return "The date can't be in the future.";
+    // one weigh-in per day keeps the chart and "latest weight" unambiguous
+    if (entries.some((e) => e.entryDate === day && e.id !== skipId)) {
+      return "You already have a weight for " + prettyDate(day) + ". Use Edit on that row to change it.";
+    }
+    if (value.trim() === "" || isNaN(n)) return "Enter your weight as a number.";
+    if (n < limits.min || n > limits.max) {
+      return "Enter a weight between " + limits.min + " and " + limits.max + " " + weightUnit(unit) + ".";
+    }
+    return "";
+  }
+
   function startEdit(entry: WeightEntry) {
+    setError("");
+    setMessage("");
     setEditingId(entry.id);
     setEditDate(entry.entryDate);
     setEditWeight(showWeight(entry.weightKg, unit).toFixed(1));
@@ -91,20 +119,31 @@ export default function WeightLog() {
   }
 
   async function saveEdit() {
-    if (!editingId) return;
-    if (Number(editWeight) <= 0) {
-      setError("Enter a weight above zero.");
+    if (!editingId || saving) return;
+    setError("");
+    const problem = checkEntry(editDate, editWeight, editingId);
+    if (problem) {
+      setError(problem);
       return;
     }
-    const { errors } = await client.mutations.updateWeightEntry({
-      id: editingId,
-      entryDate: editDate,
-      weightKg: toKg(Number(editWeight), unit),
-      notes: editNotes,
-    });
-    if (errors) {
-      setError(errors[0].message);
+    setSaving(true);
+    try {
+      const { errors } = await client.mutations.updateWeightEntry({
+        id: editingId,
+        entryDate: editDate,
+        weightKg: toKg(Number(editWeight), unit),
+        notes: editNotes.trim(),
+      });
+      if (errors) {
+        setError(errorMessage(errors, "Could not save your changes."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not save your changes."));
       return;
+    } finally {
+      setSaving(false);
     }
     setEditingId(null);
     loadEntries();
@@ -112,17 +151,27 @@ export default function WeightLog() {
 
   async function deleteEntry(entry: WeightEntry) {
     if (!confirm("Delete the entry for " + prettyDate(entry.entryDate) + "?")) return;
-    const { errors } = await client.mutations.deleteWeightEntry({ id: entry.id });
-    if (errors) {
-      setError(errors[0].message);
+    setError("");
+    setMessage("");
+    try {
+      const { errors } = await client.mutations.deleteWeightEntry({ id: entry.id });
+      if (errors) {
+        setError(errorMessage(errors, "Could not delete that entry."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not delete that entry."));
       return;
     }
+    if (editingId === entry.id) setEditingId(null);
     loadEntries();
   }
 
   if (loading) return <Loading rows={2} />;
 
   const u = weightUnit(unit);
+  const limits = weightLimits(unit);
   const span = dateSpan(entries[entries.length - 1]?.entryDate, entries[0]?.entryDate);
 
   return (
@@ -148,8 +197,9 @@ export default function WeightLog() {
               id="weight"
               type="number"
               inputMode="decimal"
-              step="0.1"
-              min="0"
+              step="any"
+              min={limits.min}
+              max={limits.max}
               className="input-num"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
@@ -158,7 +208,7 @@ export default function WeightLog() {
           </div>
           <div className="form-group grow">
             <label htmlFor="notes">Notes (optional)</label>
-            <input id="notes" type="text" value={notes} placeholder="e.g. after a run" onChange={(e) => setNotes(e.target.value)} />
+            <input id="notes" type="text" maxLength={200} value={notes} placeholder="e.g. after a run" onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="form-group">
             <button type="submit" className="btn" disabled={saving}>
@@ -196,7 +246,16 @@ export default function WeightLog() {
                   const change = prev ? showWeight(entry.weightKg, unit) - showWeight(prev.weightKg, unit) : null;
 
                   return editingId === entry.id ? (
-                    <tr key={entry.id} className="editing">
+                    <tr
+                      key={entry.id}
+                      className="editing"
+                      onKeyDown={(e) => {
+                        // Enter saves and Escape cancels while typing in the row
+                        if (!(e.target instanceof HTMLInputElement)) return;
+                        if (e.key === "Enter") saveEdit();
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
+                    >
                       <td>
                         <input type="date" aria-label="Date" value={editDate} max={todayString()} onChange={(e) => setEditDate(e.target.value)} />
                       </td>
@@ -204,7 +263,9 @@ export default function WeightLog() {
                         <input
                           type="number"
                           aria-label={"Weight in " + u}
-                          step="0.1"
+                          step="any"
+                          min={limits.min}
+                          max={limits.max}
                           className="input-num input-short"
                           value={editWeight}
                           onChange={(e) => setEditWeight(e.target.value)}
@@ -212,11 +273,11 @@ export default function WeightLog() {
                       </td>
                       <td></td>
                       <td className="col-notes">
-                        <input type="text" aria-label="Notes" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+                        <input type="text" aria-label="Notes" maxLength={200} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
                       </td>
                       <td className="actions">
-                        <button className="btn btn-small" onClick={saveEdit}>
-                          Save
+                        <button className="btn btn-small" onClick={saveEdit} disabled={saving}>
+                          {saving ? "Saving…" : "Save"}
                         </button>
                         <button className="btn btn-small btn-outline" onClick={() => setEditingId(null)}>
                           Cancel

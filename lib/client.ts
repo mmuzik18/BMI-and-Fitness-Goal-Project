@@ -13,7 +13,7 @@ type DataClient = ReturnType<typeof generateClient<Schema>>;
 // The check is written out in full (not imported) so production builds can see
 // it is always false and leave the demo file out of the bundle completely.
 export const client: DataClient =
-  process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO === "1"
+  process.env.NODE_ENV === "development" && (process.env.NEXT_PUBLIC_DEMO === "1" || process.env.NEXT_PUBLIC_DEMO === "empty")
     ? (require("./demo").demoClient as DataClient)
     : generateClient<Schema>();
 

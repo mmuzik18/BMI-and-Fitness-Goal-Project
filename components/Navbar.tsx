@@ -27,6 +27,16 @@ export default function Navbar({ email, onSignOut }: NavbarProps) {
     setOpen(false);
   }, [pathname]);
 
+  // Escape closes the phone menu too
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <header className="navbar">
       <div className="nav-inner">
@@ -55,7 +65,7 @@ export default function Navbar({ email, onSignOut }: NavbarProps) {
           <ul className="nav-links">
             {links.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} aria-current={pathname === link.href ? "page" : undefined}>
+                <Link href={link.href} aria-current={pathname === link.href ? "page" : undefined} onClick={() => setOpen(false)}>
                   {link.label}
                 </Link>
               </li>
@@ -63,7 +73,9 @@ export default function Navbar({ email, onSignOut }: NavbarProps) {
           </ul>
 
           <div className="nav-user">
-            <span className="nav-email">{email}</span>
+            <span className="nav-email" title={email}>
+              {email}
+            </span>
             {onSignOut && (
               <button className="btn btn-small btn-on-dark" onClick={onSignOut}>
                 Sign out

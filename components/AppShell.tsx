@@ -8,7 +8,7 @@ import "@/lib/client";
 import Navbar from "./Navbar";
 
 // Local preview mode, see lib/demo.ts (always false in a production build)
-const DEMO = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO === "1";
+const DEMO = process.env.NODE_ENV === "development" && (process.env.NEXT_PUBLIC_DEMO === "1" || process.env.NEXT_PUBLIC_DEMO === "empty");
 
 // Logo and a one-line pitch above the sign-in form
 const loginComponents = {

@@ -3,19 +3,24 @@
 //
 // Only turns on when BOTH are true:
 //   - running `next dev` (NODE_ENV is "development")
-//   - NEXT_PUBLIC_DEMO=1 is set, e.g. `NEXT_PUBLIC_DEMO=1 npm run dev`
+//   - NEXT_PUBLIC_DEMO is set: "1" for a full account of sample data
+//     (`npm run dev:demo`), or "empty" for a brand-new account with nothing
+//     logged yet (`npm run dev:demo-empty`)
 // A production build (`npm run build`, Amplify Hosting) never uses it, and
 // lib/client.ts is written so this file isn't even included in that build.
 //
 // The data lives in memory, so adding or deleting things works until you
 // refresh the page.
 
+import { dateKey } from "./units";
+
 const LB = 0.45359237;
+const EMPTY = process.env.NEXT_PUBLIC_DEMO === "empty";
 
 function dateOffset(daysAgo: number) {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
-  return d.toLocaleDateString("en-CA");
+  return dateKey(d);
 }
 
 let nextId = 1000;
@@ -48,7 +53,9 @@ const exercises = [
 
 const findEx = (id: string) => exercises.find((e) => e.id === id)!;
 
-let profile = { displayName: "Matthew", heightCm: 182.9, unitPreference: "imperial" };
+let profile: { displayName: string; heightCm: number | null; unitPreference: string } | null = EMPTY
+  ? null
+  : { displayName: "Matthew", heightCm: 182.9, unitPreference: "imperial" };
 
 // about 90 days of weigh-ins going from ~189 lbs down to ~182 lbs, with gaps
 let weights: { id: string; entryDate: string; weightKg: number; notes: string | null }[] = [];
@@ -96,7 +103,7 @@ let workouts = [
   };
 });
 
-let goal: any = {
+let goal: any = EMPTY ? null : {
   id: newId(),
   startWeightKg: 189.0 * LB,
   targetWeightKg: 175 * LB,
@@ -104,6 +111,11 @@ let goal: any = {
   targetDate: dateOffset(-60),
   isActive: true,
 };
+
+if (EMPTY) {
+  weights = [];
+  workouts = [];
+}
 
 // same rules as the real backend: one point per weight entry or workout per day
 function activity(today: string, days: number) {
@@ -114,7 +126,7 @@ function activity(today: string, days: number) {
 
   const from = new Date(today + "T00:00:00");
   from.setDate(from.getDate() - days + 1);
-  const fromStr = from.toLocaleDateString("en-CA");
+  const fromStr = dateKey(from);
   const list = Array.from(counts.entries())
     .filter(([d]) => d >= fromStr && d <= today)
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -125,7 +137,7 @@ function activity(today: string, days: number) {
   const cursor = new Date(today + "T00:00:00");
   if (!active.has(today)) step(cursor);
   let current = 0;
-  while (active.has(cursor.toLocaleDateString("en-CA"))) {
+  while (active.has(dateKey(cursor))) {
     current++;
     step(cursor);
   }
@@ -147,7 +159,7 @@ const byDate = (a: { entryDate: string }, b: { entryDate: string }) => (a.entryD
 
 export const demoClient = {
   queries: {
-    getProfile: () => ok({ ...profile }),
+    getProfile: () => ok(profile ? { ...profile } : null),
     listWeightEntries: (_?: unknown) => ok([...weights].sort(byDate)),
     getActiveGoal: () => ok(goal),
     listExercises: () => ok([...exercises]),
@@ -155,8 +167,8 @@ export const demoClient = {
     getActivitySummary: (args: { today: string; days: number }) => ok(activity(args.today, args.days ?? 365)),
   },
   mutations: {
-    saveProfile: (p: typeof profile) => {
-      profile = { ...profile, ...p };
+    saveProfile: (p: { displayName?: string; heightCm?: number | null; unitPreference?: string }) => {
+      profile = { displayName: "", heightCm: null, unitPreference: "imperial", ...profile, ...p } as typeof profile;
       return ok(profile);
     },
     createWeightEntry: (e: { entryDate: string; weightKg: number; notes?: string }) => {

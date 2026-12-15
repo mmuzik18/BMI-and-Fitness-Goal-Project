@@ -22,6 +22,16 @@ export function toKg(value: number, unit: string) {
   return value * KG_PER_LB;
 }
 
+// sensible limits for a body weight, in the unit the user typed
+// (also keeps values inside the database's DECIMAL(6,2) column)
+export function weightLimits(unit: string) {
+  return unit === "metric" ? { min: 20, max: 450 } : { min: 45, max: 1000 };
+}
+
+// heights outside this range are almost certainly typos
+export const HEIGHT_MIN_CM = 90;
+export const HEIGHT_MAX_CM = 250;
+
 export function weightUnit(unit: string) {
   return unit === "metric" ? "kg" : "lbs";
 }
@@ -52,10 +62,24 @@ export function bmiCategory(bmi: number) {
   return "Obese";
 }
 
-// returns todays date as YYYY-MM-DD in local time
+// turns a Date into "YYYY-MM-DD" using the user's local time
 // (toISOString uses UTC which gave us the wrong day at night)
+export function dateKey(d: Date) {
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return d.getFullYear() + "-" + month + "-" + day;
+}
+
+// returns todays date as YYYY-MM-DD in local time
 export function todayString() {
-  return new Date().toLocaleDateString("en-CA");
+  return dateKey(new Date());
+}
+
+// the date `days` days before today, as YYYY-MM-DD
+export function daysAgoString(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return dateKey(d);
 }
 
 // "2026-11-03" -> "Nov 3, 2026"

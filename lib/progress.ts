@@ -23,12 +23,16 @@ export function goalProgress(goal: Goal, currentKg: number) {
   const total = start - goal.targetWeightKg;
   const done = start - currentKg;
 
-  let percent = total === 0 ? 100 : (done / total) * 100;
-  percent = Math.max(0, Math.min(100, percent));
-
   const remainingKg = Math.abs(currentKg - goal.targetWeightKg);
   const losing = total >= 0;
-  const reached = losing ? currentKg <= goal.targetWeightKg : currentKg >= goal.targetWeightKg;
+  // within 0.05 kg counts as there (the database rounds to 2 decimals)
+  const reached = remainingKg < 0.05 || (losing ? currentKg <= goal.targetWeightKg : currentKg >= goal.targetWeightKg);
+
+  // raw can go below 0 when the weight moved the wrong way since the start
+  let raw: number;
+  if (total === 0) raw = reached ? 100 : 0;
+  else raw = (done / total) * 100;
+  const percent = Math.max(0, Math.min(100, raw));
 
   let daysLeft: number | null = null;
   let expectedPercent: number | null = null;
@@ -43,17 +47,22 @@ export function goalProgress(goal: Goal, currentKg: number) {
   }
 
   // On pace = at least as far along as a straight line from start to target
-  // date would be (with a little slack). Without a date, any progress counts.
+  // date would be (with a little slack). Without a date, you're on pace unless
+  // the weight has moved the wrong way since the goal was set.
   let state: GoalState;
   if (reached) state = "reached";
+  else if (daysLeft !== null && daysLeft < 0) state = "behind";
   else if (expectedPercent !== null) state = percent + 5 >= expectedPercent ? "on-pace" : "behind";
-  else state = percent > 0 ? "on-pace" : "behind";
+  else state = raw >= 0 ? "on-pace" : "behind";
 
   // weight per week still needed to hit the target date
   let perWeekKg: number | null = null;
   if (!reached && daysLeft !== null && daysLeft > 0) perWeekKg = remainingKg / (daysLeft / 7);
 
-  return { percent: Math.round(percent), remainingKg, reached, losing, daysLeft, state, perWeekKg };
+  // round down until the goal is really reached, so it never says 100% too early
+  const shown = reached ? 100 : Math.min(99, Math.floor(percent));
+
+  return { percent: shown, remainingKg, reached, losing, daysLeft, state, perWeekKg };
 }
 
 // One fixed color per category, used everywhere a category shows up.

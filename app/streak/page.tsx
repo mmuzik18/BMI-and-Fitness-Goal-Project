@@ -8,6 +8,7 @@ import Link from "next/link";
 import { client } from "@/lib/client";
 import { todayString, prettyDate } from "@/lib/units";
 import { plural } from "@/lib/progress";
+import { errorMessage } from "@/lib/errors";
 import StreakCalendar from "@/components/StreakCalendar";
 import Loading from "@/components/Loading";
 
@@ -24,7 +25,7 @@ export default function Streak() {
     async function load() {
       try {
         const { data, errors } = await client.queries.getActivitySummary({ today: todayString(), days: 371 });
-        if (errors) setError(errors[0].message);
+        if (errors) setError(errorMessage(errors, "Could not load your activity."));
         if (data) {
           setDays(data.days);
           setCurrent(data.currentStreak);
@@ -32,7 +33,7 @@ export default function Streak() {
         }
       } catch (err) {
         console.log(err);
-        setError("Could not load your activity. The database might be waking up, try refreshing in a few seconds.");
+        setError(errorMessage(err, "Could not load your activity."));
       }
       setLoading(false);
     }

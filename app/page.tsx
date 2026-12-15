@@ -13,7 +13,10 @@ import {
   bmiCategory,
   todayString,
   prettyDate,
+  dateKey,
+  daysAgoString,
 } from "@/lib/units";
+import { errorMessage } from "@/lib/errors";
 import { goalProgress, GOAL_STATE_LABEL, CATEGORY_COLOR, categoryLabel, dateSpan, plural } from "@/lib/progress";
 
 type Day = { date: string; count: number };
@@ -56,12 +59,11 @@ export default function Dashboard() {
         setStreak(activityRes.data?.currentStreak ?? 0);
         setLongest(activityRes.data?.longestStreak ?? 0);
 
-        if (entriesRes.errors) {
-          setError(entriesRes.errors[0].message);
-        }
+        const firstErrors = [profileRes, entriesRes, goalRes, workoutsRes, activityRes].find((r) => r.errors)?.errors;
+        if (firstErrors) setError(errorMessage(firstErrors));
       } catch (err) {
         console.log(err);
-        setError("Could not load your dashboard. The database might be waking up, try refreshing in a few seconds.");
+        setError(errorMessage(err, "Could not load your dashboard. The database might be waking up, try refreshing in a few seconds."));
       }
       setLoading(false);
     }
@@ -83,30 +85,28 @@ export default function Dashboard() {
   if (latest) {
     const cutoff = new Date(latest.entryDate + "T00:00:00");
     cutoff.setDate(cutoff.getDate() - 7);
-    const cutoffStr = cutoff.toLocaleDateString("en-CA");
+    const cutoffStr = dateKey(cutoff);
     const older = [...entries].reverse().find((e) => e.entryDate <= cutoffStr);
     if (older) weekChange = showWeight(latest.weightKg, unit) - showWeight(older.weightKg, unit);
   }
 
-  // last 90 days of entries for the chart
-  const chartFrom = new Date();
-  chartFrom.setDate(chartFrom.getDate() - 90);
-  const chartEntries = entries.filter((e) => e.entryDate >= chartFrom.toLocaleDateString("en-CA"));
+  // last 90 days of entries for the chart; if there are fewer than 2 in that
+  // window (e.g. the user took a break) show the whole history instead
+  const recentEntries = entries.filter((e) => e.entryDate >= daysAgoString(90));
+  const showRecent = recentEntries.length >= 2;
+  const chartEntries = showRecent ? recentEntries : entries;
 
   const span = dateSpan(entries[0]?.entryDate, latest?.entryDate);
 
   // how many of the last 7 days (including today) have at least one log
-  const weekAgo = new Date();
-  weekAgo.setDate(weekAgo.getDate() - 6);
-  const weekAgoStr = weekAgo.toLocaleDateString("en-CA");
+  const weekAgoStr = daysAgoString(6);
   const daysThisWeek = days.filter((d) => d.date >= weekAgoStr).length;
 
   return (
     <div>
       <div className="page-header">
         <h1>
-          {greeting()}
-          {profile?.displayName ? ", " + profile.displayName : ""}
+          {profile?.displayName ? greeting() + ", " + profile.displayName : "Good " + greeting().toLowerCase()}
         </h1>
         <p>
           {entries.length === 0 && workouts.length === 0
@@ -188,7 +188,7 @@ export default function Dashboard() {
       <div className="dash-grid">
         <section className="panel">
           <div className="panel-head">
-            <h2>Weight, last 90 days</h2>
+            <h2>{showRecent ? "Weight, last 90 days" : entries.length > 0 ? "Weight, all entries" : "Weight"}</h2>
             {goal && (
               <span className="legend">
                 <i className="legend-line" /> Weight

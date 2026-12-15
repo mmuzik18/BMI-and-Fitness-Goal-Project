@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:demo": "NEXT_PUBLIC_DEMO=1 next dev",
+    "dev:demo-empty": "NEXT_PUBLIC_DEMO=empty next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

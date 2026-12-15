@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { client } from "@/lib/client";
-import { CM_PER_INCH, calcBMI, bmiCategory, showWeight, weightUnit } from "@/lib/units";
+import { CM_PER_INCH, HEIGHT_MIN_CM, HEIGHT_MAX_CM, calcBMI, bmiCategory, showWeight, weightUnit } from "@/lib/units";
+import { errorMessage } from "@/lib/errors";
 import Loading from "@/components/Loading";
 
 // BMI scale drawn from 15 to 40 so the marker has room on both ends
@@ -15,6 +16,12 @@ const BANDS = [
   { label: "Overweight", range: "25 – 29.9", from: 25, to: 30 },
   { label: "Obese", range: "30 and above", from: 30, to: SCALE_MAX },
 ];
+
+// split a height in cm into the feet and inches boxes
+function toFeetInches(heightCm: number) {
+  const totalInches = Math.round(heightCm / CM_PER_INCH);
+  return { feet: String(Math.floor(totalInches / 12)), inches: String(totalInches % 12) };
+}
 
 function scalePos(bmi: number) {
   const clamped = Math.max(SCALE_MIN, Math.min(SCALE_MAX, bmi));
@@ -49,10 +56,9 @@ export default function ProfilePage() {
           if (p.heightCm) {
             setHeightCm(p.heightCm);
             setCm(String(p.heightCm));
-            // split cm into feet and inches for the imperial inputs
-            const totalInches = Math.round(p.heightCm / CM_PER_INCH);
-            setFeet(String(Math.floor(totalInches / 12)));
-            setInches(String(totalInches % 12));
+            const fi = toFeetInches(p.heightCm);
+            setFeet(fi.feet);
+            setInches(fi.inches);
           }
         }
 
@@ -60,7 +66,7 @@ export default function ProfilePage() {
         if (list.length > 0) setLatestKg(list[list.length - 1].weightKg);
       } catch (err) {
         console.log(err);
-        setError("Could not load your profile. The database might be waking up, try refreshing in a few seconds.");
+        setError(errorMessage(err, "Could not load your profile."));
       }
       setLoading(false);
     }
@@ -72,27 +78,75 @@ export default function ProfilePage() {
     setError("");
     setMessage("");
 
-    let newHeight;
-    if (unit === "metric") {
-      newHeight = Number(cm);
-    } else {
-      newHeight = (Number(feet) * 12 + Number(inches)) * CM_PER_INCH;
-    }
-
-    setSaving(true);
-    const { errors } = await client.mutations.saveProfile({
-      displayName: name,
-      heightCm: newHeight ? Math.round(newHeight * 10) / 10 : null,
-      unitPreference: unit,
-    });
-    setSaving(false);
-
-    if (errors) {
-      setError(errors[0].message);
+    if (unit === "imperial" && inches !== "" && (Number(inches) < 0 || Number(inches) >= 12)) {
+      setError("Inches should be between 0 and 11.");
       return;
     }
-    setHeightCm(newHeight || null);
+    const newHeight = heightFromInputs(unit);
+    if (newHeight === undefined) {
+      setError("Enter your height as a number.");
+      return;
+    }
+    if (newHeight !== null && (newHeight < HEIGHT_MIN_CM || newHeight > HEIGHT_MAX_CM)) {
+      setError(
+        unit === "metric"
+          ? "Enter a height between " + HEIGHT_MIN_CM + " and " + HEIGHT_MAX_CM + " cm."
+          : "Enter a height between 3 ft and 8 ft 2 in."
+      );
+      return;
+    }
+    const rounded = newHeight === null ? null : Math.round(newHeight * 10) / 10;
+
+    setSaving(true);
+    try {
+      const { errors } = await client.mutations.saveProfile({
+        displayName: name.trim(),
+        heightCm: rounded,
+        unitPreference: unit,
+      });
+      if (errors) {
+        setError(errorMessage(errors, "Could not save your profile."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not save your profile."));
+      return;
+    } finally {
+      setSaving(false);
+    }
+    setName(name.trim());
+    setHeightCm(rounded);
     setMessage("Profile saved.");
+  }
+
+  // height in cm from whichever inputs are showing.
+  // null means the boxes are empty, undefined means they don't hold a number.
+  function heightFromInputs(which: string): number | null | undefined {
+    if (which === "metric") {
+      if (cm.trim() === "") return null;
+      const n = Number(cm);
+      return isNaN(n) ? undefined : n;
+    }
+    if (feet.trim() === "" && inches.trim() === "") return null;
+    const total = Number(feet || 0) * 12 + Number(inches || 0);
+    return isNaN(total) ? undefined : total * CM_PER_INCH;
+  }
+
+  // carry the height over when switching units so it doesn't get lost
+  function switchUnit(next: string) {
+    if (next === unit) return;
+    const h = heightFromInputs(unit);
+    if (typeof h === "number" && h > 0) {
+      if (next === "metric") {
+        setCm(String(Math.round(h * 10) / 10));
+      } else {
+        const fi = toFeetInches(h);
+        setFeet(fi.feet);
+        setInches(fi.inches);
+      }
+    }
+    setUnit(next);
   }
 
   if (loading) return <Loading rows={1} />;
@@ -116,18 +170,18 @@ export default function ProfilePage() {
           <form onSubmit={saveProfile}>
             <div className="form-group">
               <label htmlFor="name">Display name</label>
-              <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} />
+              <input id="name" type="text" maxLength={100} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
 
             <fieldset className="form-group">
               <legend>Units</legend>
               <div className="segmented">
                 <label>
-                  <input type="radio" name="unit" value="imperial" checked={unit === "imperial"} onChange={() => setUnit("imperial")} />
+                  <input type="radio" name="unit" value="imperial" checked={unit === "imperial"} onChange={() => switchUnit("imperial")} />
                   <span>Imperial · lbs, ft/in, mi</span>
                 </label>
                 <label>
-                  <input type="radio" name="unit" value="metric" checked={unit === "metric"} onChange={() => setUnit("metric")} />
+                  <input type="radio" name="unit" value="metric" checked={unit === "metric"} onChange={() => switchUnit("metric")} />
                   <span>Metric · kg, cm, km</span>
                 </label>
               </div>
@@ -138,7 +192,7 @@ export default function ProfilePage() {
                 <legend>Height</legend>
                 <div className="form-row tight">
                   <div className="input-suffix">
-                    <input id="feet" type="number" min="0" inputMode="numeric" aria-label="Feet" className="input-num input-tiny" value={feet} onChange={(e) => setFeet(e.target.value)} />
+                    <input id="feet" type="number" min="3" max="8" inputMode="numeric" aria-label="Feet" className="input-num input-tiny" value={feet} onChange={(e) => setFeet(e.target.value)} />
                     <span>ft</span>
                   </div>
                   <div className="input-suffix">
@@ -150,7 +204,7 @@ export default function ProfilePage() {
             ) : (
               <div className="form-group">
                 <label htmlFor="cm">Height (cm)</label>
-                <input id="cm" type="number" min="0" step="0.1" inputMode="decimal" className="input-num input-short" value={cm} onChange={(e) => setCm(e.target.value)} />
+                <input id="cm" type="number" min={HEIGHT_MIN_CM} max={HEIGHT_MAX_CM} step="any" inputMode="decimal" className="input-num input-short" value={cm} onChange={(e) => setCm(e.target.value)} />
               </div>
             )}
 

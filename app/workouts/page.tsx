@@ -12,6 +12,7 @@ import {
   todayString,
   prettyDate,
 } from "@/lib/units";
+import { errorMessage } from "@/lib/errors";
 import { CATEGORY_COLOR, categoryLabel, dateSpan, plural } from "@/lib/progress";
 import Loading from "@/components/Loading";
 
@@ -27,6 +28,27 @@ type ExerciseRow = {
 
 const emptyRow: ExerciseRow = { exerciseId: "", sets: "", reps: "", weight: "", minutes: "", distance: "" };
 
+// upper limits so a typo like 1000 sets doesn't get saved
+const MAX_SETS = 100;
+const MAX_REPS = 1000;
+const MAX_MINUTES = 1440; // a whole day
+const LIFT_MAX = { imperial: 1500, metric: 700 }; // lbs or kg
+const DIST_MAX = { imperial: 600, metric: 1000 }; // mi or km
+
+function isBlank(value: string) {
+  return value.trim() === "";
+}
+
+// checks one number field. Returns an error message or "" when it's fine.
+function checkNumber(value: string, label: string, max: number, wholeNumber: boolean) {
+  if (isBlank(value)) return "";
+  const n = Number(value);
+  if (isNaN(n) || n <= 0) return label + " has to be more than 0.";
+  if (wholeNumber && !Number.isInteger(n)) return label + " has to be a whole number.";
+  if (n > max) return label + " can't be more than " + max + ".";
+  return "";
+}
+
 const CATEGORIES = ["chest", "back", "legs", "shoulders", "arms", "core", "full_body", "cardio"];
 
 export default function Workouts() {
@@ -37,6 +59,7 @@ export default function Workouts() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savingCustom, setSavingCustom] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   // workout form
@@ -50,12 +73,13 @@ export default function Workouts() {
 
   async function loadWorkouts() {
     const { data, errors } = await client.queries.listWorkouts({});
-    if (errors) setError(errors[0].message);
+    if (errors) setError(errorMessage(errors, "Could not load your workouts."));
     setWorkouts(data ?? []);
   }
 
   async function loadExercises() {
-    const { data } = await client.queries.listExercises();
+    const { data, errors } = await client.queries.listExercises();
+    if (errors) setError(errorMessage(errors, "Could not load the exercise list."));
     setExercises(data ?? []);
   }
 
@@ -66,7 +90,7 @@ export default function Workouts() {
         if (profileRes.data?.unitPreference) setUnit(profileRes.data.unitPreference);
       } catch (err) {
         console.log(err);
-        setError("Could not load your workouts. The database might be waking up, try refreshing in a few seconds.");
+        setError(errorMessage(err, "Could not load your workouts."));
       }
       setLoading(false);
     }
@@ -97,9 +121,29 @@ export default function Workouts() {
     setError("");
     setMessage("");
 
+    if (!date || date > todayString()) {
+      setError("Pick a date that isn't in the future.");
+      return;
+    }
+
+    // a row with numbers but no exercise picked is probably a mistake
+    const strayRow = rows.findIndex(
+      (r) => r.exerciseId === "" && [r.sets, r.reps, r.weight, r.minutes, r.distance].some((v) => !isBlank(v))
+    );
+    if (strayRow !== -1) {
+      setError("Choose an exercise for row " + (strayRow + 1) + ", or remove that row.");
+      return;
+    }
+
     const filled = rows.filter((r) => r.exerciseId !== "");
     if (filled.length === 0) {
       setError("Pick at least one exercise before saving.");
+      return;
+    }
+
+    const problem = checkRows(filled);
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -122,16 +166,22 @@ export default function Workouts() {
     });
 
     setSaving(true);
-    const { errors } = await client.mutations.createWorkout({
-      workoutDate: date,
-      notes: notes,
-      exercises: JSON.stringify(exerciseData),
-    });
-    setSaving(false);
-
-    if (errors) {
-      setError(errors[0].message);
+    try {
+      const { errors } = await client.mutations.createWorkout({
+        workoutDate: date,
+        notes: notes.trim(),
+        exercises: JSON.stringify(exerciseData),
+      });
+      if (errors) {
+        setError(errorMessage(errors, "Could not save the workout."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not save the workout."));
       return;
+    } finally {
+      setSaving(false);
     }
 
     setMessage("Workout saved with " + plural(filled.length, "exercise") + ".");
@@ -140,11 +190,49 @@ export default function Workouts() {
     loadWorkouts();
   }
 
+  // makes sure each picked exercise has its numbers filled in
+  function checkRows(filled: ExerciseRow[]) {
+    const liftMax = unit === "metric" ? LIFT_MAX.metric : LIFT_MAX.imperial;
+    const distMax = unit === "metric" ? DIST_MAX.metric : DIST_MAX.imperial;
+
+    for (const r of filled) {
+      const ex = getExercise(r.exerciseId);
+      const name = ex ? ex.name : "an exercise";
+      let problem = "";
+      if (ex?.exerciseType === "cardio") {
+        if (isBlank(r.minutes) && isBlank(r.distance)) {
+          return "Add minutes or distance for " + name + ".";
+        }
+        problem =
+          checkNumber(r.minutes, "Minutes for " + name, MAX_MINUTES, false) ||
+          checkNumber(r.distance, "Distance for " + name, distMax, false);
+      } else {
+        if (isBlank(r.sets) || isBlank(r.reps)) {
+          return "Add sets and reps for " + name + ".";
+        }
+        problem =
+          checkNumber(r.sets, "Sets for " + name, MAX_SETS, true) ||
+          checkNumber(r.reps, "Reps for " + name, MAX_REPS, true) ||
+          checkNumber(r.weight, "Weight for " + name, liftMax, false);
+      }
+      if (problem) return problem;
+    }
+    return "";
+  }
+
   async function deleteWorkout(w: Workout) {
     if (!confirm("Delete the workout from " + prettyDate(w.workoutDate) + "?")) return;
-    const { errors } = await client.mutations.deleteWorkout({ id: w.id });
-    if (errors) {
-      setError(errors[0].message);
+    setError("");
+    setMessage("");
+    try {
+      const { errors } = await client.mutations.deleteWorkout({ id: w.id });
+      if (errors) {
+        setError(errorMessage(errors, "Could not delete that workout."));
+        return;
+      }
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not delete that workout."));
       return;
     }
     loadWorkouts();
@@ -154,23 +242,40 @@ export default function Workouts() {
     e.preventDefault();
     setError("");
     setMessage("");
-    if (customName.trim() === "") {
+    // squash extra spaces so "Cable  Crunch " matches "Cable Crunch"
+    const name = customName.trim().replace(/\s+/g, " ");
+    if (name === "") {
       setError("Give the exercise a name.");
       return;
     }
-
-    const { errors } = await client.mutations.createExercise({
-      name: customName.trim(),
-      category: customCategory,
-      exerciseType: customCategory === "cardio" ? "cardio" : "strength",
-    });
-    if (errors) {
-      setError(errors[0].message);
+    const existing = exercises.find((ex) => ex.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      setError(existing.name + " is already in the exercise list.");
       return;
     }
+
+    setSavingCustom(true);
+    try {
+      const { errors } = await client.mutations.createExercise({
+        name: name,
+        category: customCategory,
+        exerciseType: customCategory === "cardio" ? "cardio" : "strength",
+      });
+      if (errors) {
+        setError(errorMessage(errors, "Could not add that exercise."));
+        return;
+      }
+      // refresh the list before letting the button be pressed again
+      await loadExercises();
+    } catch (err) {
+      console.log(err);
+      setError(errorMessage(err, "Could not add that exercise."));
+      return;
+    } finally {
+      setSavingCustom(false);
+    }
     setCustomName("");
-    setMessage("Added " + customName.trim() + " to your exercise list.");
-    loadExercises();
+    setMessage("Added " + name + " to your exercise list.");
   }
 
   // the numbers for one exercise, ex: "3 × 10 @ 135 lbs" or "30 min · 3.10 mi"
@@ -179,11 +284,17 @@ export default function Workouts() {
       const parts = [];
       if (ex.durationMinutes) parts.push(ex.durationMinutes + " min");
       if (ex.distanceKm) parts.push(showDistance(ex.distanceKm, unit).toFixed(2) + " " + distanceUnit(unit));
-      return parts.join(" · ");
+      return parts.length > 0 ? parts.join(" · ") : "No details";
     }
-    let text = (ex.sets ?? "?") + " × " + (ex.reps ?? "?");
-    if (ex.weightKg) text += " @ " + Math.round(showWeight(ex.weightKg, unit)) + " " + weightUnit(unit);
-    return text;
+    let text = "";
+    if (ex.sets && ex.reps) text = ex.sets + " × " + ex.reps;
+    else if (ex.sets) text = plural(ex.sets, "set");
+    else if (ex.reps) text = plural(ex.reps, "rep");
+    if (ex.weightKg) {
+      const w = Math.round(showWeight(ex.weightKg, unit)) + " " + weightUnit(unit);
+      text = text ? text + " @ " + w : w;
+    }
+    return text || "No details";
   }
 
   if (loading) return <Loading rows={2} />;
@@ -210,7 +321,7 @@ export default function Workouts() {
             </div>
             <div className="form-group grow">
               <label htmlFor="wnotes">Notes (optional)</label>
-              <input id="wnotes" type="text" placeholder="e.g. push day, felt strong" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <input id="wnotes" type="text" maxLength={200} placeholder="e.g. push day, felt strong" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
 
@@ -243,26 +354,26 @@ export default function Workouts() {
                       <>
                         <div className="form-group">
                           <label htmlFor={"min-" + i}>Minutes</label>
-                          <input id={"min-" + i} type="number" min="0" inputMode="decimal" className="input-num input-short" value={row.minutes} onChange={(e) => updateRow(i, "minutes", e.target.value)} />
+                          <input id={"min-" + i} type="number" min="0" step="any" inputMode="decimal" className="input-num input-short" value={row.minutes} onChange={(e) => updateRow(i, "minutes", e.target.value)} />
                         </div>
                         <div className="form-group">
                           <label htmlFor={"dist-" + i}>Distance ({distanceUnit(unit)})</label>
-                          <input id={"dist-" + i} type="number" min="0" step="0.01" inputMode="decimal" className="input-num input-short" value={row.distance} onChange={(e) => updateRow(i, "distance", e.target.value)} />
+                          <input id={"dist-" + i} type="number" min="0" step="any" inputMode="decimal" className="input-num input-short" value={row.distance} onChange={(e) => updateRow(i, "distance", e.target.value)} />
                         </div>
                       </>
                     ) : (
                       <>
                         <div className="form-group">
                           <label htmlFor={"sets-" + i}>Sets</label>
-                          <input id={"sets-" + i} type="number" min="0" inputMode="numeric" className="input-num input-tiny" value={row.sets} onChange={(e) => updateRow(i, "sets", e.target.value)} />
+                          <input id={"sets-" + i} type="number" min="1" max={MAX_SETS} inputMode="numeric" className="input-num input-tiny" value={row.sets} onChange={(e) => updateRow(i, "sets", e.target.value)} />
                         </div>
                         <div className="form-group">
                           <label htmlFor={"reps-" + i}>Reps</label>
-                          <input id={"reps-" + i} type="number" min="0" inputMode="numeric" className="input-num input-tiny" value={row.reps} onChange={(e) => updateRow(i, "reps", e.target.value)} />
+                          <input id={"reps-" + i} type="number" min="1" max={MAX_REPS} inputMode="numeric" className="input-num input-tiny" value={row.reps} onChange={(e) => updateRow(i, "reps", e.target.value)} />
                         </div>
                         <div className="form-group">
                           <label htmlFor={"wt-" + i}>Weight ({weightUnit(unit)})</label>
-                          <input id={"wt-" + i} type="number" min="0" inputMode="decimal" className="input-num input-short" value={row.weight} onChange={(e) => updateRow(i, "weight", e.target.value)} />
+                          <input id={"wt-" + i} type="number" min="0" step="any" inputMode="decimal" className="input-num input-short" value={row.weight} onChange={(e) => updateRow(i, "weight", e.target.value)} />
                         </div>
                       </>
                     )}
@@ -340,7 +451,7 @@ export default function Workouts() {
           <form onSubmit={addCustomExercise}>
             <div className="form-group">
               <label htmlFor="cname">Name</label>
-              <input id="cname" type="text" placeholder="e.g. Cable Crunch" value={customName} onChange={(e) => setCustomName(e.target.value)} />
+              <input id="cname" type="text" maxLength={100} placeholder="e.g. Cable Crunch" value={customName} onChange={(e) => setCustomName(e.target.value)} />
             </div>
             <div className="form-group">
               <label htmlFor="ccat">Category</label>
@@ -352,8 +463,8 @@ export default function Workouts() {
                 ))}
               </select>
             </div>
-            <button type="submit" className="btn">
-              Add exercise
+            <button type="submit" className="btn" disabled={savingCustom}>
+              {savingCustom ? "Adding…" : "Add exercise"}
             </button>
           </form>
 
