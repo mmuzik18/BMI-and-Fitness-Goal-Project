@@ -1,15 +1,15 @@
 "use client";
 
-// Streak page. The backend (getActivitySummary) already returns every day
-// the user logged something plus the current/longest streak.
-//
-// TODO (Ryan): build the GitHub-style calendar heatmap. Plan is a grid with
-// 7 rows (days of week) and ~53 columns (weeks), each square colored by how
-// many things were logged that day. Right now we just show the numbers and
-// a plain list of active days.
+// Streak page. The backend (getActivitySummary) returns every day the user
+// logged something plus the current/longest streak, and StreakCalendar draws
+// the GitHub-style grid from it.
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { client } from "@/lib/client";
 import { todayString, prettyDate } from "@/lib/units";
+import { plural } from "@/lib/progress";
+import StreakCalendar from "@/components/StreakCalendar";
+import Loading from "@/components/Loading";
 
 type Day = { date: string; count: number };
 
@@ -18,68 +18,105 @@ export default function Streak() {
   const [current, setCurrent] = useState(0);
   const [longest, setLongest] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function load() {
-      const { data } = await client.queries.getActivitySummary({ today: todayString(), days: 365 });
-      if (data) {
-        setDays(data.days);
-        setCurrent(data.currentStreak);
-        setLongest(data.longestStreak);
+      try {
+        const { data, errors } = await client.queries.getActivitySummary({ today: todayString(), days: 371 });
+        if (errors) setError(errors[0].message);
+        if (data) {
+          setDays(data.days);
+          setCurrent(data.currentStreak);
+          setLongest(data.longestStreak);
+        }
+      } catch (err) {
+        console.log(err);
+        setError("Could not load your activity. The database might be waking up, try refreshing in a few seconds.");
       }
       setLoading(false);
     }
     load();
   }, []);
 
-  if (loading) return <p className="loading">Loading...</p>;
+  if (loading) return <Loading rows={2} />;
+
+  const totalLogs = days.reduce((sum, d) => sum + d.count, 0);
+  const loggedToday = days.some((d) => d.date === todayString());
 
   return (
     <div>
       <div className="page-header">
         <h1>Streak</h1>
-        <p>Log a weight or a workout every day to keep your streak going.</p>
+        <p>
+          {current === 0
+            ? "Log a weight or a workout today to start a streak."
+            : loggedToday
+              ? "You logged today. Come back tomorrow to keep it going."
+              : "Nothing logged yet today. Log something to keep your streak alive."}
+        </p>
       </div>
+
+      {error && <div className="error" role="alert">{error}</div>}
 
       <div className="stats">
-        <div className="stat-box">
+        <div className="stat">
           <p className="stat-label">Current streak</p>
-          <p className="stat-value">{current} days</p>
+          <p className="stat-value">
+            {current}
+            <small>{current === 1 ? "day" : "days"}</small>
+          </p>
         </div>
-        <div className="stat-box">
+        <div className="stat">
           <p className="stat-label">Longest streak</p>
-          <p className="stat-value">{longest} days</p>
+          <p className="stat-value">
+            {longest}
+            <small>{longest === 1 ? "day" : "days"}</small>
+          </p>
         </div>
-        <div className="stat-box">
-          <p className="stat-label">Active days this year</p>
+        <div className="stat">
+          <p className="stat-label">Active days</p>
           <p className="stat-value">{days.length}</p>
+          <p className="stat-sub">in the past year</p>
+        </div>
+        <div className="stat">
+          <p className="stat-label">Total logs</p>
+          <p className="stat-value">{totalLogs}</p>
+          <p className="stat-sub">weigh-ins plus workouts</p>
         </div>
       </div>
 
-      <div className="card">
-        <h2>Activity calendar</h2>
-        <div className="placeholder-box">
-          <p>Calendar heatmap coming soon.</p>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Past year</h2>
+          <span className="legend">One tile per day</span>
         </div>
-      </div>
+        <StreakCalendar days={days} weeks={53} />
+      </section>
 
-      <div className="card">
+      <section className="panel">
         <h2>Recent active days</h2>
         {days.length === 0 ? (
-          <p className="empty">Nothing logged yet.</p>
+          <div className="empty">
+            <p>Nothing logged yet.</p>
+            <p className="empty-hint">
+              <Link href="/weight">Log a weight</Link> or <Link href="/workouts">a workout</Link> and the first tile lights up.
+            </p>
+          </div>
         ) : (
-          <ul>
+          <ul className="day-list">
             {days
-              .slice(-10)
+              .slice(-8)
               .reverse()
               .map((d) => (
                 <li key={d.date}>
-                  {prettyDate(d.date)} ({d.count} {d.count === 1 ? "log" : "logs"})
+                  <span>{prettyDate(d.date)}</span>
+                  <span className="num">{plural(d.count, "log")}</span>
                 </li>
               ))}
           </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -7,7 +7,15 @@ import outputs from "@/amplify_outputs.json";
 
 Amplify.configure(outputs);
 
-export const client = generateClient<Schema>();
+type DataClient = ReturnType<typeof generateClient<Schema>>;
+
+// In local demo mode (see lib/demo.ts) the pages talk to fake in-memory data.
+// The check is written out in full (not imported) so production builds can see
+// it is always false and leave the demo file out of the bundle completely.
+export const client: DataClient =
+  process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO === "1"
+    ? (require("./demo").demoClient as DataClient)
+    : generateClient<Schema>();
 
 export type WeightEntry = Schema["WeightEntry"]["type"];
 export type Goal = Schema["Goal"]["type"];
